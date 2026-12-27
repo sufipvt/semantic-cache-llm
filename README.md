@@ -1,8 +1,16 @@
 # Redis Semantic Cache for LLM Applications
 
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![Pytest](https://img.shields.io/badge/Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white)
+
 A semantic caching system for LLM applications that uses **Redis Vector Search** to identify semantically similar questions and reuse previously generated responses instead of repeatedly calling an LLM.
 
 The project combines Sentence Transformers, Redis, and the Groq API to reduce response latency and unnecessary LLM calls.
+
+| Repeated-query benchmark (10 runs) | Direct LLM call | Cache hit |
+|---|---:|---:|
+| Average latency | 605 ms | **65 ms (9.3x faster)** |
+
+This is a best case: the same question every time. See [benchmark methodology](#benchmark-methodology).
 
 ## Overview
 
@@ -20,45 +28,18 @@ This project uses semantic similarity to generate embeddings and search for simi
 
 ## Architecture
 
-```text
-                 User Question
-                       |
-                       v
-                FastAPI Endpoint
-                       |
-                       v
-               Validate Question
-                       |
-                       v
-                Check Redis Health
-                       |
-                       v
-              Generate Embedding
-              Sentence Transformers
-                       |
-                       v
-             Redis Vector Search
-                       |
-                 Intent Filter
-                       |
-                       v
-              KNN Similarity Search
-                       |
-                 Is Cache Hit?
-                  /        \
-                Yes         No
-                 |           |
-                 v           v
-           Return Cached   Call Groq LLM
-             Response          |
-                               v
-                         Generate Answer
-                               |
-                               v
-                         Store in Redis
-                               |
-                               v
-                         Return Answer
+```mermaid
+flowchart TD
+    Q[User question] --> V[FastAPI: validate]
+    V --> H{Redis available?}
+    H -- no --> L[Call Groq LLM]
+    H -- yes --> E[Embed question<br/>all-MiniLM-L6-v2]
+    E --> K[Redis KNN search<br/>filtered by intent]
+    K --> D{Cosine distance<br/>0.20 or less?}
+    D -- hit --> C[Return cached answer]
+    D -- miss --> L
+    L --> S[Store with 1 hour TTL<br/>if Redis is up]
+    S --> A[Return answer]
 ```
 
 If Redis is unavailable, the application skips caching and calls the Groq LLM directly.
