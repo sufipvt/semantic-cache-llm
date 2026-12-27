@@ -155,17 +155,12 @@ semantic-cache-llm/
 ├── benchmarks/
 │   └── benchmark.py
 │
-├── data/
-│   ├── evaluation.json
-│   └── faqs.json
-│
 ├── src/
 │   ├── __init__.py
 │   ├── api.py
 │   ├── cache.py
 │   ├── create_index.py
 │   ├── embeddings.py
-│   ├── evaluation.py
 │   ├── llm.py
 │   └── main.py
 │
@@ -333,7 +328,7 @@ Example:
   "total_queries": 10,
   "cache_hits": 6,
   "cache_misses": 4,
-  "hit_rate": 0.6
+  "hit_rate": 60.0
 }
 ```
 
@@ -410,6 +405,24 @@ The embedding model and Redis search are warmed up before timing.
 Cache latency includes embedding generation and Redis vector search.
 
 **Important:** These results represent a repeated-query, cache-friendly workload. Actual performance will vary depending on query distribution, cache hit rate, network conditions, and LLM response times. The 9.34x result should not be interpreted as a universal performance guarantee.
+
+## Earlier FAISS Prototype
+
+Before the Redis version, this project used an in-memory FAISS index (`IndexFlatIP`). That code is no longer on `main`, but it is preserved in the [commit history](https://github.com/sufipvt/semantic-cache-llm/tree/c031ad1).
+
+Similarity thresholds were compared on [10 labelled question pairs](https://github.com/sufipvt/semantic-cache-llm/blob/c031ad1/data/evaluation.json) using [`evaluation.py`](https://github.com/sufipvt/semantic-cache-llm/blob/c031ad1/src/evaluation.py):
+
+| Cosine similarity threshold | Accuracy | Precision | Recall |
+|---|---:|---:|---:|
+| 0.70 | 70% | 66.67% | 80% |
+| 0.75 | 80% | 80% | 80% |
+| **0.80 (selected)** | **90%** | **100%** | **80%** |
+| 0.85 | 80% | 100% | 60% |
+| 0.90 | 60% | 100% | 20% |
+
+At 0.80 there were no false hits on this set. The dataset is small, so these results are indicative only.
+
+These results belong to the FAISS prototype and are separate from the Redis benchmark above. FAISS used cosine **similarity** (higher is closer), while Redis returns cosine **distance** (lower is closer), so the Redis threshold of `0.20` corresponds to a similarity of `0.80`.
 
 ## Current Limitations
 
